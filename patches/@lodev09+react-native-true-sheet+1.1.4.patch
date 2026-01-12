@@ -1,0 +1,73 @@
+diff --git a/node_modules/@lodev09/react-native-true-sheet/ios/TrueSheetViewController.mm b/node_modules/@lodev09/react-native-true-sheet/ios/TrueSheetViewController.mm
+index 1234567..abcdefg 100644
+--- a/node_modules/@lodev09/react-native-true-sheet/ios/TrueSheetViewController.mm
++++ b/node_modules/@lodev09/react-native-true-sheet/ios/TrueSheetViewController.mm
+@@ -33,6 +33,7 @@ @implementation TrueSheetViewController {
+   UIView *_transitionFakeView;
+   BOOL _isDragging;
+   BOOL _isTransitioning;
++  BOOL _willDismissEmitted;
+   BOOL _isTrackingPositionFromLayout;
+
+   __weak TrueSheetViewController *_parentSheetController;
+@@ -56,6 +57,7 @@ - (instancetype)init {
+     _isDragging = NO;
+     _isPresented = NO;
+     _pendingContentSizeChange = NO;
++    _willDismissEmitted = NO;
+     _activeDetentIndex = -1;
+     _pendingDetentIndex = -1;
+
+@@ -240,17 +242,41 @@ - (BOOL)isDismissing {
+ - (void)viewWillDisappear:(BOOL)animated {
+   [super viewWillDisappear:animated];
+
++  // Always emit willBlur immediately
+   if (self.isDismissing) {
+     dispatch_async(dispatch_get_main_queue(), ^{
+       if ([self.delegate respondsToSelector:@selector(viewControllerWillBlur)]) {
+         [self.delegate viewControllerWillBlur];
+       }
+-
+-      if ([self.delegate respondsToSelector:@selector(viewControllerWillDismiss)]) {
+-        [self.delegate viewControllerWillDismiss];
+-      }
+     });
+
++    // For willDismiss, we need to wait until the interactive gesture completes
++    // to avoid firing prematurely when user might drag sheet back up
++    if (self.transitionCoordinator) {
++      [self.transitionCoordinator notifyWhenInteractionChangesUsingBlock:^(id<UIViewControllerTransitionCoordinatorContext> context) {
++        // Only emit willDismiss when interaction ends and dismiss is NOT cancelled
++        if (!context.isCancelled && !self->_willDismissEmitted) {
++          self->_willDismissEmitted = YES;
++          dispatch_async(dispatch_get_main_queue(), ^{
++            if ([self.delegate respondsToSelector:@selector(viewControllerWillDismiss)]) {
++              [self.delegate viewControllerWillDismiss];
++            }
++          });
++        }
++      }];
++    } else {
++      // No transition coordinator (programmatic dismiss) - emit immediately
++      if (!_willDismissEmitted) {
++        _willDismissEmitted = YES;
++        dispatch_async(dispatch_get_main_queue(), ^{
++          if ([self.delegate respondsToSelector:@selector(viewControllerWillDismiss)]) {
++            [self.delegate viewControllerWillDismiss];
++          }
++        });
++      }
++    }
++
+     if (_parentSheetController) {
+       if ([_parentSheetController.delegate respondsToSelector:@selector(viewControllerWillFocus)]) {
+         [_parentSheetController.delegate viewControllerWillFocus];
+@@ -267,6 +293,7 @@ - (void)viewDidDisappear:(BOOL)animated {
+   if (self.isDismissing) {
+     _isPresented = NO;
+     _activeDetentIndex = -1;
++    _willDismissEmitted = NO;  // Reset for next present
+
+     if (_parentSheetController) {
+       if ([_parentSheetController.delegate respondsToSelector:@selector(viewControllerDidFocus)]) {

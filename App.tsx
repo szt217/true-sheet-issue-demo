@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, Button, ScrollView } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
@@ -21,7 +21,6 @@ export default function App() {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
-      fractionalSecondDigits: 3,
     });
     setLogs((prev) => [
       { id: logIdRef.current++, timestamp, event, details },
@@ -104,16 +103,14 @@ export default function App() {
 
       <TrueSheet
         ref={sheetRef}
-        sizes={['medium', 'large']}
+        detents={[.5, 1]}
         cornerRadius={16}
         grabber={true}
-        onPresent={() => {
+        onDidPresent={() => {
           addLog('onPresent', 'Sheet is now visible');
         }}
-        onSizeChange={({ size, index }) => {
-          addLog('onSizeChange', `Size: ${size}, Index: ${index}`);
-        }}
-        onDismiss={() => {
+        onDidDismiss={() => {
+          console.log('Sheet dismissed');
           // This is mapped from onDidDismiss - fires when dismiss animation completes
           addLog('onDismiss', 'Sheet dismiss animation completed');
         }}
@@ -121,6 +118,9 @@ export default function App() {
         // It fires when the user drags past the threshold, even if they
         // drag back up and cancel the dismiss. Ideally it should only
         // fire when the user releases their finger AND the dismiss will proceed.
+        onWillDismiss={() => {
+          addLog('onWillDismiss', 'Sheet will close (may be cancelled)');
+        }}
       >
         <View style={styles.sheetContent}>
           <Text style={styles.sheetTitle}>Drag me down, then back up!</Text>
